@@ -60,6 +60,7 @@ public final class WeHavePhonesPaths {
      * or the folder Battle.net installed WoW to on another drive, such as an SD card.
      */
     public static File wowRootFor(Container container) {
+        if (SharedWowInstall.enabled(container)) return SharedWowInstall.root(container);
         File primary = wowRoot(container);
         if (primary.isDirectory()) return primary;
         File fallback = wowRootFallback(container);
@@ -103,6 +104,7 @@ public final class WeHavePhonesPaths {
 
     /** Guest root of the World of Warcraft install (matches {@link #wowRootFor}). */
     public static String wowGuestRoot(Container container) {
+        if (SharedWowInstall.enabled(container)) return SharedWowInstall.GUEST;
         if (wowRoot(container).isDirectory()) return WeHavePhonesLaunchPlan.WOW_DIR_X86;
         if (!wowRootFallback(container).isDirectory()) {
             WowInstallLocation elsewhere = wowInstallElsewhere(container);

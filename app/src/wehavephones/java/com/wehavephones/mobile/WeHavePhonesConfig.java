@@ -43,7 +43,7 @@ public final class WeHavePhonesConfig {
     private WeHavePhonesConfig() {}
 
     public static String getGameRegion(Context context) {
-        String region = prefs(context).getString(KEY_GAME_REGION + getContainerId(context), "us");
+        String region = prefs(context).getString(KEY_GAME_REGION + getContainerId(context), "cn");
         return WowFirstBoot.validRegion(region) ? region : "us";
     }
 

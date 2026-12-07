@@ -225,13 +225,19 @@ public final class OneButtonLauncher {
             return;
         }
 
+        boolean shared = SharedWowInstall.enabled(container);
+        if (shared && (!"cn".equals(WeHavePhonesConfig.getGameRegion(appContext))
+                || !SharedWowInstall.registered(container))) {
+            fail("共享国服测试：请先在官方国服战网定位 W: 中的魔兽无限，再使用 Play。");
+            return;
+        }
         WowProduct installed = WowInstallationScanner.selected(appContext, container);
         if (installed == null) {
             fail(appContext.getString(R.string.wehavephones_launch_no_product));
             return;
         }
         product = plan.resolve(installed.directoryName);
-        WowFirstBoot.prepare(installed.directory, WeHavePhonesConfig.effectiveGameRegion(appContext, installed.directoryName),
+        if (!shared) WowFirstBoot.prepare(installed.directory, WeHavePhonesConfig.effectiveGameRegion(appContext, installed.directoryName),
                 installed.getFlavor() == WowFlavor.RETAIL,
                 WeHavePhonesConfig.getGameScreenSize(appContext),
                 WeHavePhonesConfig.effectiveGameRegionOverride(appContext, installed.directoryName),

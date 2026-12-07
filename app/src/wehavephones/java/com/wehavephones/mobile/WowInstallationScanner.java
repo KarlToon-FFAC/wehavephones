@@ -19,6 +19,8 @@ public final class WowInstallationScanner {
         ArrayList<WowProduct> products = new ArrayList<>();
         if (container == null) return products;
         File root = WeHavePhonesPaths.wowRootFor(container);
+        boolean shared = SharedWowInstall.enabled(container);
+        if (shared && !SharedWowInstall.valid(root)) return products;
         File[] children = root.listFiles();
         if (children == null) return products;
         BattleNetBuildInfo rootInfo = BattleNetBuildInfo.read(new File(root, BattleNetBuildInfo.BUILD_INFO));
@@ -27,10 +29,12 @@ public final class WowInstallationScanner {
             if (!child.isDirectory() || !isProductDirectoryName(child.getName())) continue;
             String[] names = child.list();
             List<String> fileNames = names != null ? Arrays.asList(names) : Collections.<String>emptyList();
-            String executable = WowFlavor.pickExecutable(fileNames);
+            if (shared && !"_forever_".equals(child.getName())) continue;
+            String executable = shared ? "Wow-ARM64.exe" : WowFlavor.pickExecutable(fileNames);
             if (!looksLikeProduct(child, executable)) continue;
             WowProduct product = new WowProduct(child.getName(), child);
             product.setProductCode(BattleNetBuildInfo.readFlavorCode(new File(child, BattleNetBuildInfo.FLAVOR_INFO)));
+            if (shared) product.setProductCode("wowf");
             applyBuildInfo(product, rootInfo);
             product.setExecutable(executable);
             product.setFlavor(WowFlavor.detect(product.directoryName, product.getProductCode(), product.getVersion()));

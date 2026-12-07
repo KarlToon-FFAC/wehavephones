@@ -1,0 +1,39 @@
+name: Shared CN test APK
+on:
+  push:
+    branches: [feat/shared-wow-install]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/feat/shared-wow-install'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: SDK packages
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          test "${PIPESTATUS[1]}" -eq 0
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;30.0.3" "build-tools;36.0.0" "ndk;22.1.7171670" "cmake;3.22.1"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Build using upstream scripts
+        run: bash scripts/build-wehavephones.sh
+      - name: Verify and publish test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp app/build/outputs/apk/wehavephones/debug/app-wehavephones-debug.apk WeHavePhones-Shared-CN-Test.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs WeHavePhones-Shared-CN-Test.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging WeHavePhones-Shared-CN-Test.apk > badging.txt
+          grep -F "package: name='com.wehavephones.dev'" badging.txt
+          sha256sum WeHavePhones-Shared-CN-Test.apk > SHA256SUMS.txt
+          gh release create "shared-cn-test-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}" WeHavePhones-Shared-CN-Test.apk SHA256SUMS.txt --target "$GITHUB_SHA" --prerelease --title "Shared CN ARM64 test ${GITHUB_RUN_NUMBER}" --notes "Experimental zero-copy directory mount; select China in Setup. Official Battle.net may modify shared files. Not a confirmed 243 fix."

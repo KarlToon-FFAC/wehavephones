@@ -143,6 +143,8 @@ public final class BattleNetAgentJobs {
 
     /** Starts a job unless one is running, Play is launching or a game is open. Returns an error message or null. */
     public static String start(Context context, Job job) {
+        if (SharedWowInstall.enabled(WeHavePhonesContainers.resolve(context)))
+            return "共享游戏保护：已禁用启动器的安装、更新、修复和卸载任务。请在官方战网手动定位并确认操作。";
         if (isRunning()) return context.getString(R.string.wehavephones_agent_busy);
         if (OneButtonLauncher.isRunning() || RuntimeStageController.isRunning()) return context.getString(R.string.wehavephones_launch_in_progress);
         if (WowImportService.isRunning()) return context.getString(R.string.wehavephones_import_wait);

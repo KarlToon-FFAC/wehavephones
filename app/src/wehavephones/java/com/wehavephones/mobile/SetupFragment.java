@@ -35,7 +35,8 @@ public class SetupFragment extends Fragment {
     private WeHavePhonesActivity activity;
     private Spinner containerSpinner, profileSpinner;
     private TextView profileDescription;
-    private View importButton, cancelImportButton, manageContainers;
+    private View importButton, cancelImportButton, manageContainers, sharedButton, detachSharedButton;
+    private TextView sharedStatus;
     private TextView importStatus;
     private ProgressBar importProgress;
     private boolean hasContainers;
@@ -83,6 +84,15 @@ public class SetupFragment extends Fragment {
             activity.showSection(FirstRunSetupFragment.forNewContainer());
         });
         importButton = view.findViewById(R.id.BTImportWow);
+        sharedButton = view.findViewById(R.id.BTSharedWow);
+        detachSharedButton = view.findViewById(R.id.BTDetachSharedWow);
+        sharedStatus = view.findViewById(R.id.TVSharedWowStatus);
+        sharedButton.setOnClickListener(v -> activity.withStoragePermissions(this::chooseShared));
+        detachSharedButton.setOnClickListener(v -> {
+            if (sharedBusy()) { Toast.makeText(activity, "请先退出战网及游戏", Toast.LENGTH_LONG).show(); return; }
+            SharedWowInstall.detach(WeHavePhonesContainers.resolve(activity));
+            renderImport();
+        });
         cancelImportButton = view.findViewById(R.id.BTCancelWowImport);
         importStatus = view.findViewById(R.id.TVImportWowStatus);
         importProgress = view.findViewById(R.id.PBImportWow);
@@ -149,7 +159,13 @@ public class SetupFragment extends Fragment {
 
     private void renderImport() {
         WowImportService.State state = WowImportService.state();
-        importButton.setEnabled(hasContainers && !state.running);
+        Container active = WeHavePhonesContainers.resolve(activity);
+        boolean shared = SharedWowInstall.enabled(active);
+        importButton.setEnabled(hasContainers && !state.running && !shared);
+        sharedButton.setEnabled(hasContainers && !state.running);
+        detachSharedButton.setEnabled(shared && !state.running);
+        sharedStatus.setText(shared ? "已共享 W: → " + SharedWowInstall.root(active).getPath()
+                + "\n国服战网 → 魔兽无限 → 定位游戏 W:；若要求大量下载请取消。" : "未挂载：不会复制游戏文件");
         manageContainers.setEnabled(!state.running);
         containerSpinner.setEnabled(hasContainers && !state.running);
         cancelImportButton.setVisibility(state.running ? View.VISIBLE : View.GONE);
@@ -160,6 +176,44 @@ public class SetupFragment extends Fragment {
         importStatus.setText(state.message);
         importStatus.setTextColor(activity.getColor(state.error ? R.color.wehavephones_error : R.color.wehavephones_text_dim));
         if (!state.running) cancelImportButton.setEnabled(true);
+    }
+
+    private boolean sharedBusy() {
+        XServerDisplayActivity session = XServerDisplayActivity.getActiveInstance();
+        return (session != null && session.isSessionActive()) || OneButtonLauncher.isRunning()
+                || ProcessScanner.isWineSessionRunning() || WowImportService.isRunning()
+                || BattleNetAgentJobs.isRunning() || RuntimeStageController.isRunning();
+    }
+
+    private void chooseShared() {
+        if (sharedBusy()) { Toast.makeText(activity, "请先退出战网及游戏", Toast.LENGTH_LONG).show(); return; }
+        Container active = WeHavePhonesContainers.resolve(activity);
+        if (active == null || !"cn".equals(WeHavePhonesConfig.getGameRegion(activity))) {
+            Toast.makeText(activity, "请先在 Setup 创建 China 国服容器并安装国服战网", Toast.LENGTH_LONG).show();
+            return;
+        }
+        android.widget.EditText input = new android.widget.EditText(activity);
+        input.setSingleLine(true);
+        input.setHint("/storage/emulated/0/Download/World of Warcraft");
+        if (SharedWowInstall.enabled(active)) input.setText(SharedWowInstall.root(active).getPath());
+        new androidx.appcompat.app.AlertDialog.Builder(activity)
+                .setTitle("共享现有国服魔兽目录（零复制）")
+                .setMessage("输入包含 Data、.build.info、_forever_ 的完整目录。先退出竖屏魔兽并备份 WTF/Interface。官方战网定位后仍可能写入或下载文件；请勿使用战网卸载。")
+                .setView(input)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("挂载 W:", (dialog, which) -> {
+                    try {
+                        if (sharedBusy()) throw new java.io.IOException("请先退出战网及游戏");
+                        Container current = WeHavePhonesContainers.resolve(activity);
+                        if (current == null || current.id != active.id) throw new java.io.IOException("容器已变化");
+                        SharedWowInstall.attach(current, input.getText().toString());
+                        WeHavePhonesConfig.setProductDir(activity, "_forever_");
+                        renderImport();
+                        Toast.makeText(activity, "已挂载，请通过国服战网定位 W: 并启动", Toast.LENGTH_LONG).show();
+                    } catch (Exception e) {
+                        Toast.makeText(activity, e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                }).show();
     }
 
     private void refreshContainers() {
