@@ -155,6 +155,11 @@
                     android:layout_marginTop="8dp"
                     android:text="共享现有国服魔兽（不复制）" />
                 <Button
+                    android:id="@+id/BTRegisterSharedWow"
+                    style="@style/WeHavePhonesButtonPrimary"
+                    android:layout_width="wrap_content"
+                    android:text="@string/shared_register_action" />
+                <Button
                     android:id="@+id/BTDetachSharedWow"
                     style="@style/WeHavePhonesButtonOutline"
                     android:layout_width="wrap_content"

@@ -137,6 +137,7 @@ public class AgentJobOverlayView extends FrameLayout {
 
     private int actionLabel(BattleNetAgentJobs.Action action) {
         switch (action) {
+            case REGISTER_SHARED: return R.string.shared_register_action;
             case UPDATE: return R.string.wehavephones_agent_action_update;
             case REPAIR: return R.string.wehavephones_agent_action_repair;
             case UNINSTALL: return R.string.wehavephones_agent_action_uninstall;
@@ -146,7 +147,9 @@ public class AgentJobOverlayView extends FrameLayout {
     }
 
     private void buildSteps(BattleNetAgentJobs.Action action) {
-        int[] labels = action == BattleNetAgentJobs.Action.UNINSTALL
+        int[] labels = action == BattleNetAgentJobs.Action.REGISTER_SHARED
+                ? new int[] {R.string.wehavephones_step_runtime, R.string.wehavephones_agent_step_agent, R.string.shared_register_action}
+                : action == BattleNetAgentJobs.Action.UNINSTALL
                 ? new int[] {R.string.wehavephones_step_runtime, R.string.wehavephones_agent_step_agent, R.string.wehavephones_agent_step_remove}
                 : new int[] {R.string.wehavephones_step_runtime, R.string.wehavephones_agent_step_agent,
                         action == BattleNetAgentJobs.Action.REPAIR ? R.string.wehavephones_agent_step_check : R.string.wehavephones_agent_step_download,

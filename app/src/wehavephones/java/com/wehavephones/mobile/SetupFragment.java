@@ -35,7 +35,7 @@ public class SetupFragment extends Fragment {
     private WeHavePhonesActivity activity;
     private Spinner containerSpinner, profileSpinner;
     private TextView profileDescription;
-    private View importButton, cancelImportButton, manageContainers, sharedButton, detachSharedButton;
+    private View importButton, cancelImportButton, manageContainers, sharedButton, detachSharedButton, registerSharedButton;
     private TextView sharedStatus;
     private TextView importStatus;
     private ProgressBar importProgress;
@@ -87,6 +87,20 @@ public class SetupFragment extends Fragment {
         sharedButton = view.findViewById(R.id.BTSharedWow);
         detachSharedButton = view.findViewById(R.id.BTDetachSharedWow);
         sharedStatus = view.findViewById(R.id.TVSharedWowStatus);
+        registerSharedButton = view.findViewById(R.id.BTRegisterSharedWow);
+        registerSharedButton.setOnClickListener(v -> {
+            if (sharedBusy()) { Toast.makeText(activity, "请先退出战网及游戏", Toast.LENGTH_LONG).show(); return; }
+            new androidx.appcompat.app.AlertDialog.Builder(activity)
+                    .setTitle("登记已有国服游戏")
+                    .setMessage("通过官方 Agent 登记 W:，不调用安装接口。Agent 或战网仍可能自行校验或更新共享文件，若提示下载请取消。")
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton("登记", (dialog, which) -> {
+                        String error = BattleNetAgentJobs.start(activity, new BattleNetAgentJobs.Job(
+                                BattleNetAgentJobs.Action.REGISTER_SHARED, "wowf", "wowf",
+                                "魔兽无限", "W", 0xFF0D315A, "_forever_"));
+                        if (error != null) Toast.makeText(activity, error, Toast.LENGTH_LONG).show();
+                    }).show();
+        });
         sharedButton.setOnClickListener(v -> activity.withStoragePermissions(this::chooseShared));
         detachSharedButton.setOnClickListener(v -> {
             if (sharedBusy()) { Toast.makeText(activity, "请先退出战网及游戏", Toast.LENGTH_LONG).show(); return; }
@@ -163,9 +177,10 @@ public class SetupFragment extends Fragment {
         boolean shared = SharedWowInstall.enabled(active);
         importButton.setEnabled(hasContainers && !state.running && !shared);
         sharedButton.setEnabled(hasContainers && !state.running);
-        detachSharedButton.setEnabled(shared && !state.running);
+        detachSharedButton.setEnabled(shared && !state.running && !BattleNetAgentJobs.isRunning());
+        registerSharedButton.setEnabled(shared && !state.running && !BattleNetAgentJobs.isRunning());
         sharedStatus.setText(shared ? "已共享 W: → " + SharedWowInstall.root(active).getPath()
-                + "\n国服战网 → 魔兽无限 → 定位游戏 W:；若要求大量下载请取消。" : "未挂载：不会复制游戏文件");
+                + "\n点击「登记已有游戏」即可尝试避开战网文件选择器。若要求大量下载请取消。" : "未挂载：不会复制游戏文件");
         manageContainers.setEnabled(!state.running);
         containerSpinner.setEnabled(hasContainers && !state.running);
         cancelImportButton.setVisibility(state.running ? View.VISIBLE : View.GONE);

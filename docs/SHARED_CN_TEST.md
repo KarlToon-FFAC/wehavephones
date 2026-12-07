@@ -9,3 +9,6 @@
 5. 解除共享只移除本容器 W: 映射及标记，不删除文件；不清理官方战网历史安装记录。禁止官方战网卸载。上游可能修改游戏设置/插件，先备份。
 
 局限：官方战网自身需要额外空间，可能补下载，非只读挂载；国服登录、官方 Locate 与 Android 存储权限需要实机验证。APK 使用 CI debug 签名，跨构建签名未保证一致；勿卸载原竖屏版。若未完成 Actions，请先在 fork 的 Actions 页面启用工作流。
+
+## Test 2: 文件选择器卡死
+退出战网，Setup 绑定后点「登记已有游戏（免文件选择器）」。仅调用官方 Agent `/register`，参数 install_dir=W:\\、instructions_product=wowf、patch_region_hint=CN；参考 https://us.forums.blizzard.com/en/wow/t/battlenet-update-errors-on-macos-tahoe-%E2%80%93-wow-launches-but-battlenet-wont-recognize-installation/2395842 。HTTP 与业务错误码均检查，等待 product.db 确认路径，不自动重试、不回退安装/更新/修复/卸载，不覆盖已有 wowf 记录。官方 Agent 仍可写入共享文件，不是只读沙箱。登记成功后打开官方战网并用官方 Play 测试。若签名冲突，先解除共享并仅通过 Android 系统卸载旧测试版，再重新安装/初始化；不卸载竖屏版或游戏。接口来自公开 macOS 日志，国服 Windows Agent 实机支持尚待验证。

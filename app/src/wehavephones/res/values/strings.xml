@@ -593,4 +593,6 @@ World of Warcraft, Warcraft, Battle.net and Blizzard Entertainment are trademark
     <!-- Battle.net controller pointer mode -->
     <string name="wehavephones_pad_pointer_on">Pointer on: left stick moves, A clicks, X right-clicks, B goes back. View turns it off.</string>
     <string name="wehavephones_pad_pointer_off">Pointer off. The controller moves Battle.net\'s highlight again.</string>
+    <string name="shared_register_action">登记已有游戏（免文件选择器）</string>
+    <string name="shared_register_done">%1$s 已登记，返回并打开国服战网</string>
 </resources>

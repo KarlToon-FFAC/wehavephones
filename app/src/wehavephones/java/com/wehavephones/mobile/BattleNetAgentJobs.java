@@ -55,7 +55,7 @@ public final class BattleNetAgentJobs {
     private static final long ETA_MIN_RATE = 200_000L;
     private static final int PIPE_IDLE_SECONDS = 900;
 
-    public enum Action { INSTALL, UPDATE, REPAIR, UNINSTALL }
+    public enum Action { INSTALL, UPDATE, REPAIR, UNINSTALL, REGISTER_SHARED }
 
     public enum Phase { STARTING, CONNECTING, QUEUED, PREPARING, DOWNLOADING, APPLYING, REMOVING, DONE, FAILED }
 
@@ -143,8 +143,14 @@ public final class BattleNetAgentJobs {
 
     /** Starts a job unless one is running, Play is launching or a game is open. Returns an error message or null. */
     public static String start(Context context, Job job) {
-        if (SharedWowInstall.enabled(WeHavePhonesContainers.resolve(context)))
-            return "共享游戏保护：已禁用启动器的安装、更新、修复和卸载任务。请在官方战网手动定位并确认操作。";
+        Container selected = WeHavePhonesContainers.resolve(context);
+        if (job.action == Action.REGISTER_SHARED) {
+            if (!SharedWowInstall.enabled(selected) || !SharedWowInstall.valid(SharedWowInstall.root(selected))
+                    || !"cn".equals(WeHavePhonesConfig.getGameRegion(context))
+                    || !"wowf".equals(job.uid) || !"wowf".equals(job.productCode))
+                return "登记仅适用于已绑定的国服 ARM64 魔兽无限。";
+        } else if (SharedWowInstall.enabled(selected))
+            return "共享游戏保护：已禁用启动器的安装、更新、修复和卸载任务。";
         if (isRunning()) return context.getString(R.string.wehavephones_agent_busy);
         if (OneButtonLauncher.isRunning() || RuntimeStageController.isRunning()) return context.getString(R.string.wehavephones_launch_in_progress);
         if (WowImportService.isRunning()) return context.getString(R.string.wehavephones_import_wait);
@@ -297,12 +303,44 @@ public final class BattleNetAgentJobs {
         Log.i(TAG, "Agent " + hello.optString("version") + " answers; " + job.action + " " + job.uid);
 
         switch (job.action) {
+            case REGISTER_SHARED: return registerShared();
             case UNINSTALL: return uninstall();
             case REPAIR: return watchedRetries("/repair", BattleNetAgentApi.repairRequest(job.uid), "/repair/" + job.uid);
             case UPDATE: return watchedRetries("/update", BattleNetAgentApi.updateRequest(job.uid), "/update/" + job.uid);
             case INSTALL:
             default: return install();
         }
+    }
+
+    /** Use Agent's existing-install registration; never call install, update, repair or uninstall. */
+    private String registerShared() throws JSONException {
+        if (!SharedWowInstall.enabled(container) || !SharedWowInstall.valid(SharedWowInstall.root(container))
+                || !"cn".equals(WeHavePhonesConfig.getGameRegion(appContext))
+                || !SharedWowInstall.root(container).equals(WeHavePhonesPaths.guestDrives(container).get(SharedWowInstall.LETTER)))
+            return "共享目录或国服区域已变化，停止登记。";
+        if (SharedWowInstall.registered(container)) return null;
+        BattleNetProductDb db = BattleNetProductDb.read(WeHavePhonesPaths.bnetProductDb(container));
+        if (db != null) for (BattleNetProductDb.Install install : db.gameInstalls()) {
+            if ("wowf".equalsIgnoreCase(install.productCode))
+                return "已有其他 wowf 登记记录；为保护游戏文件，不自动覆盖。";
+        }
+        if (cancelled) return null;
+        publish(Phase.PREPARING, "正在登记现有游戏", "W:\\ · wowf · CN；不请求下载", -1);
+        JSONObject request = new JSONObject().put("install_dir", SharedWowInstall.GUEST)
+                .put("instructions_product", "wowf").put("patch_region_hint", "CN");
+        BattleNetAgentApi.Response response = client.post("/register", request);
+        if (response == null) return "Agent 登记没有响应；未重试或执行安装。";
+        JSONObject result = response.json();
+        int error = result == null ? 0 : result.optInt("error", 0);
+        Log.i(TAG, "Shared register HTTP=" + response.status + " error=" + error);
+        if (!response.ok() || error != 0)
+            return "Agent 拒绝登记：HTTP " + response.status + " / error " + error + "；未请求下载。";
+        long deadline = SystemClock.elapsedRealtime() + 30_000L;
+        while (!cancelled && SystemClock.elapsedRealtime() < deadline) {
+            if (SharedWowInstall.registered(container)) return null;
+            sleep(POLL_MS);
+        }
+        return cancelled ? null : "Agent 已响应，但尚未确认 wowf 的 W: 登记记录；停止，不执行安装。";
     }
 
     private String install() throws JSONException {
@@ -509,6 +547,7 @@ public final class BattleNetAgentJobs {
         if (success) {
             int message;
             switch (job.action) {
+                case REGISTER_SHARED: message = R.string.shared_register_done; break;
                 case UNINSTALL: message = R.string.wehavephones_agent_done_uninstall; break;
                 case UPDATE: message = R.string.wehavephones_agent_done_update; break;
                 case REPAIR: message = R.string.wehavephones_agent_done_repair; break;
